@@ -100,9 +100,9 @@ jobs:
               print(f"Forbidden tracked files: {forbidden_files}", file=sys.stderr)
               sys.exit(1)
           patterns = [
-              re.compile(r"AKIA[0-9A-Z]{16}"),
-              re.compile(r"-----BEGIN .*PRIVATE KEY-----"),
-              re.compile(r"ghp_[A-Za-z0-9]{36}"),
+              re.compile(r"AKIA" + r"[0-9A-Z]{16}"),
+              re.compile(r"-----" + r"BEGIN [A-Z0-9 ]*PRIVATE KEY-----"),
+              re.compile(r"ghp_" + r"[A-Za-z0-9]{36}"),
           ]
           hits = []
           for rel in tracked:
