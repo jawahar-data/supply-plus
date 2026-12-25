@@ -1,8 +1,9 @@
 # SupplyPulse — Supply Chain Disruption Intelligence Platform
 
 > **Domain:** Automotive electronics supply chain (semiconductors, sensors & ECUs) across **10 India / APAC logistics hubs**  
-> **Data Engineering Pattern:** Production-inspired **Bronze / Silver / Gold (Medallion)** platform runnable locally on a **16 GB RAM laptop**  
-> **Status:** Phases 0–9 Complete & Verified locally (zero paid cloud resources used; awaiting final review before local `git init` / GitHub publish)
+> **Data Engineering Pattern:** Production-inspired **Bronze / Silver / Gold (Medallion)** platform runnable locally on a **16 GB RAM laptop** or in **AWS EC2 + S3**  
+> **Live Demo (HTTPS, read-only):** [https://13-236-161-37.sslip.io](https://13-236-161-37.sslip.io) *(hosted on AWS EC2 `m7i-flex.large` while instance is active)*  
+> **Status:** Phases 0–9 Complete, Published on GitHub, and Deployed Live on AWS (`EC2` + `S3` + `Caddy` auto-HTTPS)
 
 ---
 
@@ -81,7 +82,8 @@ flowchart LR
 | **Transformation** | `dbt-core==1.12.8` + `dbt-postgres==1.11.0` | Stable release; `102` nodes/tests; `0` deprecations |
 | **Orchestration** | Apache Airflow `2.10.5-python3.12` | `LocalExecutor`, sibling-container isolation, `spark_pool=1` |
 | **Dashboard** | Streamlit `1.69.0`, Plotly `5.24.1`, PyDeck `0.9.4` | Read-only `supplypulse_reader` role (`59–94 MiB` RAM) |
-| **Object Storage** | MinIO (`cgr.dev/chainguard/minio@sha256:c99324...`) | Local S3-compatible testing; AWS IAM/lifecycle templates ready |
+| **Object Storage** | AWS S3 (`ap-southeast-2`, keyless EC2 IAM Role) & MinIO | Local S3-compatible testing + live Hive-partitioned AWS S3 archive |
+| **Ingress / TLS** | Caddy `2-alpine` (Let's Encrypt auto-HTTPS) | Reverse proxy to read-only Streamlit (`80`/`443` only; `8501` closed) |
 | **CI** | GitHub Actions (`.github/workflows/ci.yml`) | Lint, unit tests, Compose check, `dbt parse`, secret scan |
 
 ---
@@ -191,11 +193,26 @@ Captured live from the running read-only Streamlit container at `http://localhos
 
 ---
 
+## Live AWS Cloud Deployment (`ap-southeast-2`)
+
+SupplyPulse is deployed 100% on AWS using a single **Ubuntu 24.04 `m7i-flex.large`** instance (2 vCPU / 8 GiB RAM + 4 GiB swap) via [`scripts/ec2_bootstrap.sh`](scripts/ec2_bootstrap.sh), with zero long-lived AWS keys stored on disk:
+
+- **Public HTTPS Dashboard:** [https://13-236-161-37.sslip.io](https://13-236-161-37.sslip.io) (Caddy `2-alpine` + Let's Encrypt TLS → read-only Streamlit; ports `5432`, `29092`, and `8080` stay closed on `127.0.0.1`)
+- **Keyless S3 Auth:** Least-privilege **EC2 IAM Instance Role** (`SupplyPulseEC2Role`, IMDSv2 hop limit `2`) writing to private `s3://supplypulse-archive/supplypulse/` (first local S3 upload verified `17` objects / `1,376` rows / `337,271` bytes; `0` retries)
+- **Measured Live EC2 Runs:**
+  - `supplypulse_end_to_end`: `success` in **~1m 46s** (real Open-Meteo → Kafka → PySpark → GX → dbt Gold)
+  - `s3_archive_parquet`: `success` in **~6.2s** (EC2 IAM Role → S3 + SHA-256 verification)
+  - Steady-state memory: **`2.2 GiB` used / `7.6 GiB` total** (`5.4 GiB` available, `68 KiB` swap)
+
+> **Note:** The demo link stays online while the AWS Free Plan EC2 instance is running. If stopped/restarted without an Elastic IP, the public IPv4 (and `sslip.io` URL) updates.
+
+---
+
 ## Quick Start (Clean Clone Inside WSL2 `Ubuntu-24.04`)
 
 ```bash
 # 1. Clone into WSL2 ext4 (much faster than /mnt/c/ OneDrive)
-git clone <your-repo-url> ~/projects/supplypulse && cd ~/projects/supplypulse
+git clone https://github.com/jawahar-data/supply-plus.git ~/projects/supplypulse && cd ~/projects/supplypulse
 
 # 2. Create .env and generate a local Airflow Fernet key
 cp .env.example .env

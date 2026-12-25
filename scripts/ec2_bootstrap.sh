@@ -63,7 +63,7 @@ POSTGRES_PASSWORD=${PG_PASS}
 POSTGRES_PORT=5432
 
 KAFKA_HOST_PORT=29092
-KAFKA_HEAP_OPTS=-Xmx512m -Xms256m
+KAFKA_HEAP_OPTS="-Xmx512m -Xms256m"
 
 HUB_REGION=INDIA_APAC
 WEATHER_PROVIDER=open_meteo
@@ -99,7 +99,7 @@ mkdir -p data/bronze data/silver data/gold data/checkpoints data/reference
 chmod -R a+rX config ingestion processing quality dbt_supplypulse dags dashboard scripts
 
 echo "=== 5. Build Spark, Tools, Airflow & Streamlit images ==="
-sudo docker compose --profile spark --profile tools --profile airflow --profile app build
+sudo docker compose --profile core --profile spark --profile tools --profile airflow --profile app build
 
 echo "=== 6. Start Core Infrastructure & Sync Read-Only DB Role Password ==="
 sudo docker compose --profile core up -d
@@ -110,13 +110,15 @@ for _ in $(seq 1 30); do
   sleep 2
 done
 
-# shellcheck disable=SC1091
-source .env
-sudo docker exec -i supplypulse-postgres psql -v ON_ERROR_STOP=1 -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" \
-  -c "ALTER ROLE ${DASHBOARD_DB_USER} WITH LOGIN PASSWORD '${DASHBOARD_DB_PASSWORD}';"
+PG_USER="$(grep '^POSTGRES_USER=' .env | cut -d= -f2-)"
+PG_DB="$(grep '^POSTGRES_DB=' .env | cut -d= -f2-)"
+RO_USER="$(grep '^DASHBOARD_DB_USER=' .env | cut -d= -f2-)"
+RO_PASS="$(grep '^DASHBOARD_DB_PASSWORD=' .env | cut -d= -f2-)"
+sudo docker exec -i supplypulse-postgres psql -v ON_ERROR_STOP=1 -U "${PG_USER}" -d "${PG_DB}" \
+  -c "ALTER ROLE ${RO_USER} WITH LOGIN PASSWORD '${RO_PASS}';"
 
 echo "=== 7. Start Airflow & Streamlit ==="
-sudo docker compose --profile airflow --profile app up -d
+sudo docker compose --profile core --profile airflow --profile app up -d
 
 echo "=== Bootstrap Complete ==="
 IMDS_TOKEN="$(curl -sf --max-time 2 -X PUT 'http://169.254.169.254/latest/api/token' -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' || true)"
