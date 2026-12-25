@@ -101,29 +101,49 @@ def docker_tools_cmd(inner_cmd: str) -> str:
     host_repo = os.environ["HOST_REPO_PATH"]
     net = os.environ.get("DOCKER_NETWORK", "supplypulse_net")
     img = os.environ.get("TOOLS_IMAGE", "supplypulse/tools-job:3.12")
+    backend = os.environ.get("STORAGE_BACKEND", "local").strip().lower()
+    region = os.environ.get("AWS_REGION", "ap-south-1")
+    endpoint = os.environ.get("S3_ENDPOINT_URL", "").strip()
+
+    s3_env_flags = [
+        f"-e STORAGE_BACKEND={backend}",
+        f"-e S3_BUCKET={os.environ.get('S3_BUCKET', '')}",
+        f"-e S3_PREFIX={os.environ.get('S3_PREFIX', 'supplypulse')}",
+        f"-e AWS_REGION={region}",
+    ]
+    if backend == "minio":
+        ep = endpoint or "http://minio:9000"
+        s3_env_flags.append(f"-e S3_ENDPOINT_URL={ep}")
+        key_var = "AWS_ACCESS_KEY_ID" if os.environ.get("AWS_ACCESS_KEY_ID") else "MINIO_ROOT_USER"
+        sec_var = "AWS_SECRET_ACCESS_KEY" if os.environ.get("AWS_SECRET_ACCESS_KEY") else "MINIO_ROOT_PASSWORD"
+        s3_env_flags.append(f'-e AWS_ACCESS_KEY_ID="${key_var}"')
+        s3_env_flags.append(f'-e AWS_SECRET_ACCESS_KEY="${sec_var}"')
+    elif backend == "s3":
+        if endpoint:
+            s3_env_flags.append(f"-e S3_ENDPOINT_URL={endpoint}")
+        # Omit key env vars when blank so boto3 uses EC2 IAM Instance Role (IMDSv2).
+        if os.environ.get("AWS_ACCESS_KEY_ID") and os.environ.get("AWS_SECRET_ACCESS_KEY"):
+            s3_env_flags.append('-e AWS_ACCESS_KEY_ID="$AWS_ACCESS_KEY_ID"')
+            s3_env_flags.append('-e AWS_SECRET_ACCESS_KEY="$AWS_SECRET_ACCESS_KEY"')
+
+    s3_flags_str = " ".join(s3_env_flags)
     return (
         f"docker run --rm --network {net} "
         f"-e POSTGRES_HOST={os.environ['POSTGRES_HOST']} "
         f"-e POSTGRES_PORT={os.environ.get('POSTGRES_PORT', '5432')} "
         f"-e POSTGRES_DB={os.environ['POSTGRES_DB']} "
         f"-e POSTGRES_USER={os.environ['POSTGRES_USER']} "
-        f"-e POSTGRES_PASSWORD=\"$POSTGRES_PASSWORD\" "
+        f'-e POSTGRES_PASSWORD="$POSTGRES_PASSWORD" '
         f"-e KAFKA_BOOTSTRAP_SERVERS={os.environ.get('KAFKA_BOOTSTRAP_SERVERS', 'kafka:9092')} "
-        f"-e STORAGE_BACKEND={os.environ.get('STORAGE_BACKEND', 'local')} "
         f"-e DATA_ROOT=/opt/supplypulse/data "
-        f"-e S3_BUCKET={os.environ.get('S3_BUCKET', '')} "
-        f"-e S3_PREFIX={os.environ.get('S3_PREFIX', 'supplypulse')} "
-        f"-e S3_ENDPOINT_URL={os.environ.get('S3_ENDPOINT_URL', '')} "
-        f"-e AWS_REGION={os.environ.get('AWS_REGION', 'ap-south-1')} "
-        f"-e AWS_ACCESS_KEY_ID=\"$AWS_ACCESS_KEY_ID\" "
-        f"-e AWS_SECRET_ACCESS_KEY=\"$AWS_SECRET_ACCESS_KEY\" "
+        f"{s3_flags_str} "
         f"-v {host_repo}/config:/opt/supplypulse/config:ro "
         f"-v {host_repo}/ingestion:/opt/supplypulse/ingestion:ro "
         f"-v {host_repo}/processing:/opt/supplypulse/processing:ro "
         f"-v {host_repo}/quality:/opt/supplypulse/quality "
         f"-v {host_repo}/dbt_supplypulse:/opt/supplypulse/dbt_supplypulse "
         f"-v {host_repo}/data:/opt/supplypulse/data "
-        f"--entrypoint /bin/bash {img} -ec \"{inner_cmd}\""
+        f'--entrypoint /bin/bash {img} -ec "{inner_cmd}"'
     )
 
 

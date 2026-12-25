@@ -227,10 +227,12 @@ services:
       STORAGE_BACKEND: ${ARCHIVE_STORAGE_BACKEND:-minio}
       S3_BUCKET: ${S3_BUCKET:-supplypulse-local}
       S3_PREFIX: ${S3_PREFIX:-supplypulse}
-      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://minio:9000}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL-http://minio:9000}
       AWS_REGION: ${AWS_REGION:-ap-south-1}
-      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-supplypulse_minio}
-      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-change_me_minio_local}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY-}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-supplypulse_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change_me_minio_local}
     volumes:
       - ./dags:/opt/airflow/dags
       - airflow_logs:/opt/airflow/logs
@@ -331,7 +333,7 @@ services:
       DASHBOARD_DB_USER: ${DASHBOARD_DB_USER:-supplypulse_reader}
       DASHBOARD_DB_PASSWORD: ${DASHBOARD_DB_PASSWORD:-supplypulse_readonly_local}
     ports:
-      - "127.0.0.1:${STREAMLIT_PORT:-8501}:8501"
+      - "${STREAMLIT_BIND_ADDR:-127.0.0.1}:${STREAMLIT_PORT:-8501}:8501"
     networks:
       - supplypulse_net
     mem_limit: 512m
