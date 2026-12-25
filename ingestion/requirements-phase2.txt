@@ -1,0 +1,5 @@
+# Minimal Phase 2 dependencies (Python 3.12 compatible)
+confluent-kafka>=2.6.0,<3.0.0
+requests>=2.32.0,<3.0.0
+jsonschema[format]>=4.23.0,<5.0.0
+pytest>=8.3.0,<9.0.0

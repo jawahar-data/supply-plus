@@ -1,0 +1,19 @@
+version: 2
+
+sources:
+  - name: silver
+    description: "Cleaned, typed, deduplicated, and GX-validated Silver layer tables in PostgreSQL."
+    schema: silver
+    tables:
+      - name: weather_observations
+        description: "REAL Open-Meteo weather observations across 10 India/APAC hubs (data_origin='real')."
+      - name: weather_alerts
+        description: "REAL-DERIVED threshold alerts evaluated on Open-Meteo data (data_origin='real_derived')."
+      - name: shipment_events
+        description: "SIMULATED automotive electronics shipment lifecycle events (data_origin='simulated')."
+      - name: inventory_snapshots
+        description: "SIMULATED warehouse x SKU inventory snapshots (data_origin='simulated')."
+      - name: supplier_events
+        description: "SIMULATED Tier-1/Tier-2 supplier capacity & delay events (data_origin='simulated')."
+      - name: warehouse_events
+        description: "SIMULATED warehouse throughput & dock utilization events (data_origin='simulated')."

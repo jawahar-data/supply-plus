@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supplypulse.local/schemas/dlq.events.v1.json",
+  "title": "DeadLetterEventV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "schema_version",
+    "source_topic",
+    "data_origin",
+    "error_type",
+    "error_message",
+    "raw_payload",
+    "failed_at"
+  ],
+  "properties": {
+    "event_id": { "type": "string", "minLength": 8 },
+    "schema_version": { "const": "1.0" },
+    "source_topic": { "type": "string", "minLength": 1 },
+    "kafka_partition": { "type": ["integer", "null"], "minimum": 0 },
+    "kafka_offset": { "type": ["integer", "null"], "minimum": 0 },
+    "data_origin": { "enum": ["real", "real_derived", "simulated", "unknown"] },
+    "error_type": { "type": "string", "minLength": 1 },
+    "error_message": { "type": "string" },
+    "raw_payload": { "type": "string" },
+    "failed_at": { "type": "string", "format": "date-time", "pattern": "Z$" }
+  }
+}

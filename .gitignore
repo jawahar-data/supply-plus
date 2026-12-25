@@ -1,0 +1,51 @@
+# Environment & secrets
+.env
+.env.local
+*.pem
+*.key
+aws_credentials*
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Local data lake contents (keep folder structure via .gitkeep)
+data/bronze/*
+!data/bronze/.gitkeep
+data/silver/*
+!data/silver/.gitkeep
+data/gold/*
+!data/gold/.gitkeep
+data/checkpoints/*
+!data/checkpoints/.gitkeep
+data/reference/*
+!data/reference/.gitkeep
+
+# Airflow local runtime
+logs/
+airflow.db
+airflow.cfg
+webserver_config.py
+
+# dbt artifacts
+dbt_supplypulse/target/
+dbt_supplypulse/dbt_packages/
+dbt_supplypulse/logs/
+dbt_supplypulse/.user.yml
+
+# Great Expectations generated runtime state (contains local datasource URL & temp test suites)
+quality/great_expectations/uncommitted/
+quality/great_expectations/gx/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp

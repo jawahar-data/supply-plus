@@ -1,0 +1,10 @@
+sku_id,product_name,category,criticality,unit_cost_usd,avg_daily_demand,data_origin
+SEMI-MCU-32,32-bit Automotive Microcontroller (ASIL-D),semiconductor,critical,14.50,420,simulated
+SEMI-SIC-1200,SiC Power MOSFET Module 1200V,semiconductor,critical,42.00,180,simulated
+SEMI-CANFD-01,CAN-FD Bus Transceiver IC,semiconductor,high,3.80,950,simulated
+SENS-RAD-77G,77GHz ADAS Front Radar Sensor,sensor,critical,88.00,140,simulated
+SENS-ABS-WSS,Active Wheel-Speed ABS Sensor,sensor,high,11.20,680,simulated
+SENS-THM-EV,EV Battery Pack Thermal Sensor,sensor,high,9.40,520,simulated
+ECU-ENG-V4,Powertrain Engine Control Unit v4,ecu,critical,215.00,95,simulated
+ECU-BRK-ESC,ABS / Electronic Stability Control ECU,ecu,critical,185.00,110,simulated
+ECU-TLM-5G,Connected Vehicle Telematics ECU,ecu,medium,128.00,160,simulated

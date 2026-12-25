@@ -1,0 +1,13 @@
+supplypulse:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('POSTGRES_HOST', 'localhost') }}"
+      port: "{{ env_var('POSTGRES_PORT', '5432') | as_number }}"
+      user: "{{ env_var('POSTGRES_USER', 'supplypulse') }}"
+      password: "{{ env_var('POSTGRES_PASSWORD', 'change_me_local_dev_only') }}"
+      dbname: "{{ env_var('POSTGRES_DB', 'supplypulse') }}"
+      schema: gold
+      threads: 2
+      keepalives_idle: 0

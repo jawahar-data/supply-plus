@@ -1,0 +1,6 @@
+# Phase 7 Streamlit Dashboard dependencies (lightweight, Python 3.12 compatible)
+streamlit>=1.40.0,<2.0.0
+pandas>=2.2.0,<3.0.0
+psycopg2-binary>=2.9.9,<3.0.0
+plotly>=5.24.0,<6.0.0
+pydeck>=0.9.0,<1.0.0

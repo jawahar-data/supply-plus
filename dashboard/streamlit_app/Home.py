@@ -1,0 +1,112 @@
+"""SupplyPulse — Page 1: Executive Overview."""
+
+from __future__ import annotations
+
+import plotly.express as px
+import streamlit as st
+
+from components.db import load_disruption_risk, load_dq_runs, load_latest_weather
+from components.ui import (
+    PRIORITY_HEX,
+    apply_page_style,
+    check_query_state,
+    render_provenance_banner,
+    render_sidebar_controls,
+)
+
+st.set_page_config(
+    page_title="SupplyPulse — Executive Overview",
+    page_icon="📡",
+    layout="wide",
+)
+apply_page_style()
+
+st.title("SupplyPulse — Executive Overview")
+st.caption("Automotive Electronics Supply Chain Disruption Intelligence Platform (India / APAC)")
+render_provenance_banner("Simulated risk outcomes paired with real Open-Meteo weather")
+
+scenario = render_sidebar_controls()
+risk_res = load_disruption_risk(scenario)
+wx_res = load_latest_weather()
+dq_res = load_dq_runs(limit=1)
+
+if not check_query_state(risk_res, "Gold disruption-risk outcomes (gold.fact_disruption_risk)"):
+    st.stop()
+
+df = risk_res.df.copy()
+
+# KPI Row
+c1, c2, c3, c4, c5 = st.columns(5)
+high_composite = int(df["risk_category"].isin(["HIGH", "CRITICAL"]).sum())
+escalations = int(df["critical_supplier_escalation"].sum())
+high_priority = int(df["operational_priority"].isin(["HIGH", "CRITICAL"]).sum())
+avg_score = float(df["risk_score"].mean())
+max_score = float(df["risk_score"].max())
+
+c1.metric("Simulated Hub-Scenario Rows", len(df))
+c2.metric("High/Critical (Composite)", high_composite)
+c3.metric("Critical Supplier Escalations", escalations)
+c4.metric("High/Critical (Op. Priority)", high_priority)
+c5.metric("Avg / Max Risk Score", f"{avg_score:.1f} / {max_score:.1f}")
+
+if escalations > 0:
+    esc_rows = df[df["critical_supplier_escalation"]]
+    hubs_list = ", ".join(sorted(esc_rows["location_id"].unique()))
+    st.warning(
+        f"**Critical Tier-1 Supplier Escalation Active (Simulated):** `{escalations}` hub-scenario row(s) "
+        f"escalated ({hubs_list}). Composite scores remain preserved; Operational Priority is elevated to at least **HIGH**."
+    )
+
+col_l, col_r = st.columns([1.25, 1.0])
+
+with col_l:
+    st.subheader("Risk Category Distribution by Simulated Scenario")
+    dist = df.groupby(["scenario", "operational_priority"], as_index=False).size()
+    fig = px.bar(
+        dist,
+        x="scenario",
+        y="size",
+        color="operational_priority",
+        barmode="stack",
+        color_discrete_map=PRIORITY_HEX,
+        category_orders={"operational_priority": ["LOW", "MODERATE", "HIGH", "CRITICAL"]},
+        labels={"size": "Hub Rows", "operational_priority": "Operational Priority"},
+    )
+    fig.update_layout(height=340, margin=dict(l=10, r=10, t=20, b=10))
+    st.plotly_chart(fig, use_container_width=True)
+
+with col_r:
+    st.subheader("Latest Real Open-Meteo Weather Snapshot")
+    if check_query_state(wx_res, "real weather observations"):
+        wdf = wx_res.df[["location_id", "country", "temp_c", "wind_gust_kmh", "precip_mm", "severity_hint", "observed_at"]]
+        st.dataframe(wdf, use_container_width=True, hide_index=True, height=340)
+
+st.subheader("Latest Simulated Disruption-Risk Outcomes (with Operational Priority)")
+display_cols = [
+    "location_id",
+    "city",
+    "scenario",
+    "event_date",
+    "risk_score",
+    "risk_category",
+    "critical_supplier_escalation",
+    "operational_priority",
+    "primary_driver",
+    "weather_data_status",
+    "provenance_summary",
+]
+st.dataframe(
+    df[display_cols].sort_values(
+        by=["critical_supplier_escalation", "risk_score"], ascending=[False, False]
+    ),
+    use_container_width=True,
+    hide_index=True,
+)
+
+if dq_res.ok and not dq_res.empty:
+    latest_dq = dq_res.df.iloc[0]
+    st.caption(
+        f"Latest DQ gate (`{latest_dq['dq_run_id']}`): **{latest_dq['overall_status']}** "
+        f"({latest_dq['passed_checks']}/{latest_dq['total_checks']} passed, "
+        f"blocking_failed={latest_dq['blocking_failed']}, warnings={latest_dq['warnings_failed']})."
+    )

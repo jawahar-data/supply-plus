@@ -1,0 +1,195 @@
+version: 2
+
+models:
+  - name: dim_hub
+    description: "Conformed India/APAC automotive electronics logistics hub dimension."
+    columns:
+      - name: hub_key
+        tests: [unique, not_null]
+      - name: location_id
+        tests: [unique, not_null]
+
+  - name: dim_supplier
+    description: "Tier-1/Tier-2 semiconductor, sensor & ECU supplier dimension (SIMULATED entities)."
+    columns:
+      - name: supplier_key
+        tests: [unique, not_null]
+      - name: hub_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_hub')
+                field: hub_key
+      - name: data_origin
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['simulated']
+
+  - name: dim_product
+    description: "Automotive electronics SKU dimension covering semiconductors, sensors, and ECUs (SIMULATED)."
+    columns:
+      - name: product_key
+        tests: [unique, not_null]
+      - name: category
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['semiconductor', 'sensor', 'ecu']
+
+  - name: dim_date
+    description: "Calendar date dimension (2026-2027, UTC business dates)."
+    columns:
+      - name: date_key
+        tests: [unique, not_null]
+      - name: full_date
+        tests: [unique, not_null]
+
+  - name: fact_shipments
+    description: "Incremental shipment lifecycle fact table (SIMULATED, hub geo-enriched)."
+    columns:
+      - name: event_id
+        tests: [unique, not_null]
+      - name: origin_hub_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_hub')
+                field: hub_key
+      - name: dest_hub_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_hub')
+                field: hub_key
+      - name: supplier_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_supplier')
+                field: supplier_key
+      - name: product_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: product_key
+      - name: date_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+
+  - name: fact_inventory
+    description: "Incremental warehouse x SKU inventory health fact table (SIMULATED)."
+    columns:
+      - name: event_id
+        tests: [unique, not_null]
+      - name: hub_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_hub')
+                field: hub_key
+      - name: product_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: product_key
+      - name: date_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+
+  - name: fact_weather
+    description: "Incremental REAL Open-Meteo weather observations fact table (data_origin='real')."
+    columns:
+      - name: event_id
+        tests: [unique, not_null]
+      - name: hub_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_hub')
+                field: hub_key
+      - name: date_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: data_origin
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['real']
+
+  - name: fact_disruption_risk
+    description: >
+      Explainable deterministic disruption risk score (0-100) per (hub_key, date_key, scenario).
+      Weights: 0.25 weather_severity (real/real_derived), 0.25 shipment_delay (simulated),
+      0.20 inventory_shortage (simulated), 0.15 supplier_disruption (simulated),
+      0.15 warehouse_congestion (simulated).
+      Composite categories: LOW (0-24.99), MODERATE (25-49.99), HIGH (50-74.99), CRITICAL (75-100).
+      Operational escalation: critical_supplier_escalation=true when a Tier-1 supplier is halted,
+      elevating operational_priority to at least HIGH while preserving risk_score and risk_category.
+    columns:
+      - name: disruption_risk_key
+        tests: [unique, not_null]
+      - name: hub_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_hub')
+                field: hub_key
+      - name: date_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: risk_category
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['LOW', 'MODERATE', 'HIGH', 'CRITICAL']
+      - name: operational_priority
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['LOW', 'MODERATE', 'HIGH', 'CRITICAL']
+      - name: critical_supplier_escalation
+        tests: [not_null]
+      - name: weather_data_status
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['available', 'missing']
+      - name: is_simulated_outcome
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true]
+      - name: contributing_factors
+        tests: [not_null]

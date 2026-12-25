@@ -1,0 +1,11 @@
+location_id,hub_name,hub_type,city,country,lat,lon,timezone
+HUB-MAA,Chennai Port & Automotive Corridor,port_and_manufacturing,Chennai,IN,13.0827,80.2707,Asia/Kolkata
+HUB-BLR,Bengaluru ECU & Electronics Hub,assembly,Bengaluru,IN,12.9716,77.5946,Asia/Kolkata
+HUB-BOM,Mumbai Air Cargo & Distribution Hub,air_cargo,Mumbai,IN,19.0760,72.8777,Asia/Kolkata
+HUB-VTZ,Visakhapatnam East Coast Port,port,Visakhapatnam,IN,17.6868,83.2185,Asia/Kolkata
+HUB-NSA,Nhava Sheva (JNPT) Container Port,port,Navi Mumbai,IN,18.9499,72.9512,Asia/Kolkata
+HUB-SIN,Singapore Transshipment Port,transshipment,Singapore,SG,1.2644,103.8220,Asia/Singapore
+HUB-TYO,Tokyo Semiconductor Supply Hub,manufacturing,Tokyo,JP,35.6762,139.6503,Asia/Tokyo
+HUB-OSA,Osaka Sensor & ECU Manufacturing Hub,manufacturing,Osaka,JP,34.6937,135.5023,Asia/Tokyo
+HUB-CMB,Colombo South Asia Transshipment Port,transshipment,Colombo,LK,6.9497,79.8428,Asia/Colombo
+HUB-PKG,Port Klang Malacca Logistics Hub,port,Port Klang,MY,3.0019,101.3917,Asia/Kuala_Lumpur

@@ -1,0 +1,46 @@
+{
+  "Rules": [
+    {
+      "ID": "bronze-tiering-and-retention",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "supplypulse/bronze/"
+      },
+      "Transitions": [
+        { "Days": 30, "StorageClass": "STANDARD_IA" },
+        { "Days": 90, "StorageClass": "GLACIER_IR" },
+        { "Days": 365, "StorageClass": "DEEP_ARCHIVE" }
+      ],
+      "AbortIncompleteMultipartUpload": {
+        "DaysAfterInitiation": 7
+      }
+    },
+    {
+      "ID": "silver-tiering",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "supplypulse/silver/"
+      },
+      "Transitions": [
+        { "Days": 60, "StorageClass": "STANDARD_IA" },
+        { "Days": 180, "StorageClass": "GLACIER" }
+      ],
+      "AbortIncompleteMultipartUpload": {
+        "DaysAfterInitiation": 7
+      }
+    },
+    {
+      "ID": "archive-manifests-cleanup",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "supplypulse/_manifests/"
+      },
+      "Expiration": {
+        "Days": 365
+      },
+      "AbortIncompleteMultipartUpload": {
+        "DaysAfterInitiation": 7
+      }
+    }
+  ]
+}

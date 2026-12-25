@@ -1,0 +1,214 @@
+{
+  "schema_version": "1.0",
+  "data_origin": "simulated",
+  "industry": "automotive_electronics",
+  "note": "All suppliers, warehouses, SKUs, and shipping lanes below are synthetic reference entities for SupplyPulse simulation.",
+  "suppliers": [
+    {
+      "supplier_id": "SUP-TYO-01",
+      "supplier_name": "NipponMicro Fab Kanto (Simulated)",
+      "tier": "tier_1",
+      "specialty": "semiconductors",
+      "location_id": "HUB-TYO",
+      "base_lead_time_days": 14
+    },
+    {
+      "supplier_id": "SUP-OSA-01",
+      "supplier_name": "KansaiSense Technologies (Simulated)",
+      "tier": "tier_1",
+      "specialty": "sensors",
+      "location_id": "HUB-OSA",
+      "base_lead_time_days": 12
+    },
+    {
+      "supplier_id": "SUP-SIN-01",
+      "supplier_name": "Meridian Silicon Packaging (Simulated)",
+      "tier": "tier_1",
+      "specialty": "semiconductors",
+      "location_id": "HUB-SIN",
+      "base_lead_time_days": 9
+    },
+    {
+      "supplier_id": "SUP-PKG-01",
+      "supplier_name": "Malacca AutoTronics (Simulated)",
+      "tier": "tier_2",
+      "specialty": "sensors",
+      "location_id": "HUB-PKG",
+      "base_lead_time_days": 10
+    },
+    {
+      "supplier_id": "SUP-MAA-01",
+      "supplier_name": "Coromandel Control Systems (Simulated)",
+      "tier": "tier_1",
+      "specialty": "ecus",
+      "location_id": "HUB-MAA",
+      "base_lead_time_days": 5
+    },
+    {
+      "supplier_id": "SUP-BLR-01",
+      "supplier_name": "Deccan DriveECU Labs (Simulated)",
+      "tier": "tier_1",
+      "specialty": "ecus",
+      "location_id": "HUB-BLR",
+      "base_lead_time_days": 4
+    }
+  ],
+  "warehouses": [
+    {
+      "warehouse_id": "WH-MAA-01",
+      "warehouse_name": "Chennai Plant Buffer WH (Simulated)",
+      "location_id": "HUB-MAA",
+      "capacity_units": 120000
+    },
+    {
+      "warehouse_id": "WH-BLR-01",
+      "warehouse_name": "Bengaluru ECU Assembly WH (Simulated)",
+      "location_id": "HUB-BLR",
+      "capacity_units": 95000
+    },
+    {
+      "warehouse_id": "WH-BOM-01",
+      "warehouse_name": "Mumbai West Distribution WH (Simulated)",
+      "location_id": "HUB-BOM",
+      "capacity_units": 85000
+    },
+    {
+      "warehouse_id": "WH-SIN-01",
+      "warehouse_name": "Singapore Regional Consolidation WH (Simulated)",
+      "location_id": "HUB-SIN",
+      "capacity_units": 150000
+    }
+  ],
+  "products": [
+    {
+      "sku_id": "SEMI-MCU-32",
+      "product_name": "32-bit Automotive Microcontroller (ASIL-D)",
+      "category": "semiconductor",
+      "criticality": "critical",
+      "unit_cost_usd": 14.50,
+      "avg_daily_demand": 420
+    },
+    {
+      "sku_id": "SEMI-SIC-1200",
+      "product_name": "SiC Power MOSFET Module 1200V",
+      "category": "semiconductor",
+      "criticality": "critical",
+      "unit_cost_usd": 42.00,
+      "avg_daily_demand": 180
+    },
+    {
+      "sku_id": "SEMI-CANFD-01",
+      "product_name": "CAN-FD Bus Transceiver IC",
+      "category": "semiconductor",
+      "criticality": "high",
+      "unit_cost_usd": 3.80,
+      "avg_daily_demand": 950
+    },
+    {
+      "sku_id": "SENS-RAD-77G",
+      "product_name": "77GHz ADAS Front Radar Sensor",
+      "category": "sensor",
+      "criticality": "critical",
+      "unit_cost_usd": 88.00,
+      "avg_daily_demand": 140
+    },
+    {
+      "sku_id": "SENS-ABS-WSS",
+      "product_name": "Active Wheel-Speed ABS Sensor",
+      "category": "sensor",
+      "criticality": "high",
+      "unit_cost_usd": 11.20,
+      "avg_daily_demand": 680
+    },
+    {
+      "sku_id": "SENS-THM-EV",
+      "product_name": "EV Battery Pack Thermal Sensor",
+      "category": "sensor",
+      "criticality": "high",
+      "unit_cost_usd": 9.40,
+      "avg_daily_demand": 520
+    },
+    {
+      "sku_id": "ECU-ENG-V4",
+      "product_name": "Powertrain Engine Control Unit v4",
+      "category": "ecu",
+      "criticality": "critical",
+      "unit_cost_usd": 215.00,
+      "avg_daily_demand": 95
+    },
+    {
+      "sku_id": "ECU-BRK-ESC",
+      "product_name": "ABS / Electronic Stability Control ECU",
+      "category": "ecu",
+      "criticality": "critical",
+      "unit_cost_usd": 185.00,
+      "avg_daily_demand": 110
+    },
+    {
+      "sku_id": "ECU-TLM-5G",
+      "product_name": "Connected Vehicle Telematics ECU",
+      "category": "ecu",
+      "criticality": "medium",
+      "unit_cost_usd": 128.00,
+      "avg_daily_demand": 160
+    }
+  ],
+  "routes": [
+    {
+      "route_id": "RT-TYO-SIN-SEA",
+      "origin_location_id": "HUB-TYO",
+      "dest_location_id": "HUB-SIN",
+      "transport_mode": "sea",
+      "planned_transit_hours": 168
+    },
+    {
+      "route_id": "RT-OSA-PKG-SEA",
+      "origin_location_id": "HUB-OSA",
+      "dest_location_id": "HUB-PKG",
+      "transport_mode": "sea",
+      "planned_transit_hours": 156
+    },
+    {
+      "route_id": "RT-SIN-MAA-SEA",
+      "origin_location_id": "HUB-SIN",
+      "dest_location_id": "HUB-MAA",
+      "transport_mode": "sea",
+      "planned_transit_hours": 120
+    },
+    {
+      "route_id": "RT-PKG-VTZ-SEA",
+      "origin_location_id": "HUB-PKG",
+      "dest_location_id": "HUB-VTZ",
+      "transport_mode": "sea",
+      "planned_transit_hours": 132
+    },
+    {
+      "route_id": "RT-CMB-NSA-SEA",
+      "origin_location_id": "HUB-CMB",
+      "dest_location_id": "HUB-NSA",
+      "transport_mode": "sea",
+      "planned_transit_hours": 84
+    },
+    {
+      "route_id": "RT-SIN-BOM-AIR",
+      "origin_location_id": "HUB-SIN",
+      "dest_location_id": "HUB-BOM",
+      "transport_mode": "air",
+      "planned_transit_hours": 14
+    },
+    {
+      "route_id": "RT-MAA-BLR-ROAD",
+      "origin_location_id": "HUB-MAA",
+      "dest_location_id": "HUB-BLR",
+      "transport_mode": "road",
+      "planned_transit_hours": 10
+    },
+    {
+      "route_id": "RT-NSA-BOM-ROAD",
+      "origin_location_id": "HUB-NSA",
+      "dest_location_id": "HUB-BOM",
+      "transport_mode": "road",
+      "planned_transit_hours": 6
+    }
+  ]
+}

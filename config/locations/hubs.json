@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0",
+  "region": "INDIA_APAC",
+  "domain": "automotive_electronics",
+  "hubs": [
+    {
+      "location_id": "HUB-MAA",
+      "hub_name": "Chennai Port & Automotive Corridor",
+      "hub_type": "port_and_manufacturing",
+      "city": "Chennai",
+      "country": "IN",
+      "lat": 13.0827,
+      "lon": 80.2707,
+      "timezone": "Asia/Kolkata"
+    },
+    {
+      "location_id": "HUB-BLR",
+      "hub_name": "Bengaluru ECU & Electronics Hub",
+      "hub_type": "assembly",
+      "city": "Bengaluru",
+      "country": "IN",
+      "lat": 12.9716,
+      "lon": 77.5946,
+      "timezone": "Asia/Kolkata"
+    },
+    {
+      "location_id": "HUB-BOM",
+      "hub_name": "Mumbai Air Cargo & Distribution Hub",
+      "hub_type": "air_cargo",
+      "city": "Mumbai",
+      "country": "IN",
+      "lat": 19.0760,
+      "lon": 72.8777,
+      "timezone": "Asia/Kolkata"
+    },
+    {
+      "location_id": "HUB-VTZ",
+      "hub_name": "Visakhapatnam East Coast Port",
+      "hub_type": "port",
+      "city": "Visakhapatnam",
+      "country": "IN",
+      "lat": 17.6868,
+      "lon": 83.2185,
+      "timezone": "Asia/Kolkata"
+    },
+    {
+      "location_id": "HUB-NSA",
+      "hub_name": "Nhava Sheva (JNPT) Container Port",
+      "hub_type": "port",
+      "city": "Navi Mumbai",
+      "country": "IN",
+      "lat": 18.9499,
+      "lon": 72.9512,
+      "timezone": "Asia/Kolkata"
+    },
+    {
+      "location_id": "HUB-SIN",
+      "hub_name": "Singapore Transshipment Port",
+      "hub_type": "transshipment",
+      "city": "Singapore",
+      "country": "SG",
+      "lat": 1.2644,
+      "lon": 103.8220,
+      "timezone": "Asia/Singapore"
+    },
+    {
+      "location_id": "HUB-TYO",
+      "hub_name": "Tokyo Semiconductor Supply Hub",
+      "hub_type": "manufacturing",
+      "city": "Tokyo",
+      "country": "JP",
+      "lat": 35.6762,
+      "lon": 139.6503,
+      "timezone": "Asia/Tokyo"
+    },
+    {
+      "location_id": "HUB-OSA",
+      "hub_name": "Osaka Sensor & ECU Manufacturing Hub",
+      "hub_type": "manufacturing",
+      "city": "Osaka",
+      "country": "JP",
+      "lat": 34.6937,
+      "lon": 135.5023,
+      "timezone": "Asia/Tokyo"
+    },
+    {
+      "location_id": "HUB-CMB",
+      "hub_name": "Colombo South Asia Transshipment Port",
+      "hub_type": "transshipment",
+      "city": "Colombo",
+      "country": "LK",
+      "lat": 6.9497,
+      "lon": 79.8428,
+      "timezone": "Asia/Colombo"
+    },
+    {
+      "location_id": "HUB-PKG",
+      "hub_name": "Port Klang Malacca Logistics Hub",
+      "hub_type": "port",
+      "city": "Port Klang",
+      "country": "MY",
+      "lat": 3.0019,
+      "lon": 101.3917,
+      "timezone": "Asia/Kuala_Lumpur"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supplypulse.local/schemas/weather.alerts.v1.json",
+  "title": "WeatherAlertEventV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "schema_version",
+    "data_origin",
+    "source_provider",
+    "alert_id",
+    "location_id",
+    "event_type",
+    "severity",
+    "headline",
+    "trigger_metric",
+    "trigger_value",
+    "threshold_value",
+    "effective_at",
+    "expires_at",
+    "ingested_at"
+  ],
+  "properties": {
+    "event_id": { "type": "string", "minLength": 8 },
+    "schema_version": { "const": "1.0" },
+    "data_origin": { "const": "real_derived" },
+    "source_provider": { "const": "open_meteo_derived" },
+    "alert_id": { "type": "string", "minLength": 6 },
+    "location_id": { "type": "string", "pattern": "^HUB-[A-Z]{3}$" },
+    "event_type": {
+      "enum": ["high_wind", "heavy_rain", "extreme_heat", "thunderstorm", "low_pressure_cyclone_risk"]
+    },
+    "severity": { "enum": ["minor", "moderate", "severe", "extreme"] },
+    "headline": { "type": "string", "minLength": 5 },
+    "trigger_metric": { "type": "string", "minLength": 1 },
+    "trigger_value": { "type": "number" },
+    "threshold_value": { "type": "number" },
+    "effective_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "expires_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "ingested_at": { "type": "string", "format": "date-time", "pattern": "Z$" }
+  }
+}

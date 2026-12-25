@@ -1,0 +1,26 @@
+select
+    event_id,
+    schema_version,
+    data_origin,
+    simulation_seed,
+    scenario,
+    warehouse_id,
+    location_id,
+    hub_name,
+    country,
+    hub_lat,
+    hub_lon,
+    sku_id,
+    on_hand_qty,
+    reserved_qty,
+    available_qty,
+    reorder_point,
+    safety_stock,
+    avg_daily_demand,
+    days_of_supply,
+    snapshot_ts,
+    ingested_at,
+    event_date,
+    batch_id
+from {{ source('silver', 'inventory_snapshots') }}
+where data_origin = 'simulated'

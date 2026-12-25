@@ -1,0 +1,4 @@
+# Phase 4 Data Quality dependencies (GX Core 1.x, Python 3.12 compatible)
+great-expectations>=1.1.3,<2.0.0
+psycopg2-binary>=2.9.9,<3.0.0
+sqlalchemy>=2.0,<3.0

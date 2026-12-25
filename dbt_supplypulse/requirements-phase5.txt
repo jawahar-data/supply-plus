@@ -1,0 +1,3 @@
+# Phase 5 dbt dependencies (pinned stable releases, Python 3.12 compatible)
+dbt-core==1.12.8
+dbt-postgres==1.11.0

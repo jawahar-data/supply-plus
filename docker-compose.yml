@@ -1,0 +1,418 @@
+# SupplyPulse — Phase 1: Core Infrastructure
+# Services: PostgreSQL 16 (shared warehouse/metadata DB) + Apache Kafka 3.9 (KRaft mode, no ZooKeeper)
+# Designed for a 16 GB RAM laptop with explicit memory caps, named volumes, and health checks.
+# Future phases (PySpark, Airflow 2.10.5-python3.12, dbt, GX, Streamlit) will be added behind profiles.
+
+name: supplypulse
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: supplypulse-postgres
+    profiles: ["core"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-supplypulse}
+      POSTGRES_USER: ${POSTGRES_USER:-supplypulse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_dev_only}
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=128MB"
+      - "-c"
+      - "work_mem=8MB"
+      - "-c"
+      - "maintenance_work_mem=64MB"
+      - "-c"
+      - "max_connections=50"
+    ports:
+      # Bind only to loopback so the local dev DB is not exposed on your LAN
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - supplypulse_net
+    mem_limit: 768m
+    cpus: "1.0"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-supplypulse} -d ${POSTGRES_DB:-supplypulse}"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  kafka:
+    image: apache/kafka:3.9.2
+    container_name: supplypulse-kafka
+    profiles: ["core"]
+    hostname: kafka
+    restart: unless-stopped
+    environment:
+      # --- KRaft Mode (Single Node: Broker + Controller, No ZooKeeper) ---
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@localhost:9093"
+
+      # --- Listeners: internal Docker (`kafka:9092`) vs host (`localhost:29092`) ---
+      KAFKA_LISTENERS: "PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,PLAINTEXT_HOST://0.0.0.0:29092"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:${KAFKA_HOST_PORT:-29092}"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+
+      # --- Single-Broker Dev Defaults & Laptop Safeguards ---
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_LOG_RETENTION_BYTES: 536870912
+      KAFKA_HEAP_OPTS: ${KAFKA_HEAP_OPTS:--Xmx512m -Xms256m}
+    ports:
+      # External host access bound strictly to localhost
+      - "127.0.0.1:${KAFKA_HOST_PORT:-29092}:29092"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    networks:
+      - supplypulse_net
+    mem_limit: 1280m
+    cpus: "1.5"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 6
+      start_period: 25s
+
+  kafka-init:
+    image: apache/kafka:3.9.2
+    container_name: supplypulse-kafka-init
+    profiles: ["core"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_HEAP_OPTS: "-Xmx256m -Xms128m"
+    entrypoint:
+      - "/bin/bash"
+      - "-ec"
+      - |
+        BOOTSTRAP="kafka:9092"
+        echo "Bootstrapping SupplyPulse Kafka topics on $${BOOTSTRAP}..."
+        create_topic() {
+          local name="$$1"
+          local partitions="$$2"
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server "$${BOOTSTRAP}" \
+            --create --if-not-exists \
+            --topic "$${name}" \
+            --partitions "$${partitions}" \
+            --replication-factor 1
+        }
+        create_topic "weather.observations" 1
+        create_topic "weather.alerts" 1
+        create_topic "shipments.events" 3
+        create_topic "inventory.snapshots" 3
+        create_topic "suppliers.events" 2
+        create_topic "warehouse.events" 2
+        create_topic "dlq.events" 1
+        echo "Current topics:"
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server "$${BOOTSTRAP}" --list
+    networks:
+      - supplypulse_net
+    mem_limit: 512m
+    restart: "no"
+
+  spark-job:
+    build:
+      context: .
+      dockerfile: docker/spark/Dockerfile
+    image: supplypulse/spark-job:3.5.5
+    container_name: supplypulse-spark-job
+    profiles: ["spark"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+      DATA_ROOT: /opt/supplypulse/data
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-supplypulse}
+      POSTGRES_USER: ${POSTGRES_USER:-supplypulse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_dev_only}
+      SPARK_DRIVER_MEMORY: ${SPARK_DRIVER_MEMORY:-1g}
+    volumes:
+      - ./config:/opt/supplypulse/config:ro
+      - ./ingestion:/opt/supplypulse/ingestion:ro
+      - ./processing:/opt/supplypulse/processing:ro
+      - ./data:/opt/supplypulse/data
+    networks:
+      - supplypulse_net
+    mem_limit: 1536m
+    cpus: "2.0"
+    entrypoint: ["python", "-m", "processing.spark_jobs.bronze_silver_pipeline"]
+
+  tools-job:
+    build:
+      context: .
+      dockerfile: docker/tools/Dockerfile
+    image: supplypulse/tools-job:3.12
+    container_name: supplypulse-tools-job
+    profiles: ["tools"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-supplypulse}
+      POSTGRES_USER: ${POSTGRES_USER:-supplypulse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_dev_only}
+    volumes:
+      - ./config:/opt/supplypulse/config:ro
+      - ./ingestion:/opt/supplypulse/ingestion:ro
+      - ./quality:/opt/supplypulse/quality
+      - ./dbt_supplypulse:/opt/supplypulse/dbt_supplypulse
+      - ./processing:/opt/supplypulse/processing:ro
+      - ./data:/opt/supplypulse/data
+    networks:
+      - supplypulse_net
+    mem_limit: 768m
+    cpus: "1.0"
+    entrypoint: ["python"]
+
+  airflow-init:
+    build:
+      context: .
+      dockerfile: docker/airflow/Dockerfile
+    image: supplypulse/airflow:2.10.5-python3.12
+    container_name: supplypulse-airflow-init
+    profiles: ["airflow"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: &airflow-common-env
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-supplypulse}:${POSTGRES_PASSWORD:-change_me_local_dev_only}@postgres:5432/${POSTGRES_DB:-supplypulse}?options=-csearch_path%3Dairflow_meta
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:-}
+      AIRFLOW_ADMIN_USER: ${AIRFLOW_ADMIN_USER:-admin}
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-change_me_airflow_local}
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      AIRFLOW__CORE__PARALLELISM: "4"
+      AIRFLOW__CORE__MAX_ACTIVE_TASKS_PER_DAG: "2"
+      AIRFLOW__CORE__MAX_ACTIVE_RUNS_PER_DAG: "1"
+      AIRFLOW__SCHEDULER__MIN_FILE_PROCESS_INTERVAL: "30"
+      AIRFLOW__WEBSERVER__WORKERS: "1"
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
+      AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-supplypulse}
+      POSTGRES_USER: ${POSTGRES_USER:-supplypulse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_dev_only}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      HOST_REPO_PATH: ${HOST_REPO_PATH:-/home/jawahar/projects/supplypulse}
+      DOCKER_NETWORK: supplypulse_net
+      SPARK_IMAGE: supplypulse/spark-job:3.5.5
+      TOOLS_IMAGE: supplypulse/tools-job:3.12
+      STORAGE_BACKEND: ${ARCHIVE_STORAGE_BACKEND:-minio}
+      S3_BUCKET: ${S3_BUCKET:-supplypulse-local}
+      S3_PREFIX: ${S3_PREFIX:-supplypulse}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://minio:9000}
+      AWS_REGION: ${AWS_REGION:-ap-south-1}
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-supplypulse_minio}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-change_me_minio_local}
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - airflow_logs:/opt/airflow/logs
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "${DOCKER_GID:-1001}"
+    networks:
+      - supplypulse_net
+    mem_limit: 1024m
+    restart: "no"
+    entrypoint: /bin/bash
+    command:
+      - -ec
+      - |
+        airflow db migrate
+        airflow users create \
+          --username "$${AIRFLOW_ADMIN_USER:-admin}" \
+          --password "$${AIRFLOW_ADMIN_PASSWORD:-change_me_airflow_local}" \
+          --firstname SupplyPulse --lastname Admin \
+          --role Admin --email admin@supplypulse.local || true
+        airflow pools set spark_pool 1 "Prevent overlapping PySpark runs on 16GB laptop"
+
+  airflow-webserver:
+    image: supplypulse/airflow:2.10.5-python3.12
+    container_name: supplypulse-airflow-webserver
+    profiles: ["airflow"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    environment: *airflow-common-env
+    ports:
+      - "127.0.0.1:${AIRFLOW_PORT:-8080}:8080"
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - airflow_logs:/opt/airflow/logs
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "${DOCKER_GID:-1001}"
+    networks:
+      - supplypulse_net
+    mem_limit: 1024m
+    cpus: "1.0"
+    command: webserver
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  airflow-scheduler:
+    image: supplypulse/airflow:2.10.5-python3.12
+    container_name: supplypulse-airflow-scheduler
+    profiles: ["airflow"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    environment: *airflow-common-env
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - airflow_logs:/opt/airflow/logs
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "${DOCKER_GID:-1001}"
+    networks:
+      - supplypulse_net
+    mem_limit: 1280m
+    cpus: "1.0"
+    command: scheduler
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type SchedulerJob --hostname \"$${HOSTNAME}\" || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 6
+      start_period: 30s
+
+  streamlit:
+    build:
+      context: .
+      dockerfile: docker/streamlit/Dockerfile
+    image: supplypulse/streamlit:1.0
+    container_name: supplypulse-streamlit
+    profiles: ["app"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-supplypulse}
+      DASHBOARD_DB_USER: ${DASHBOARD_DB_USER:-supplypulse_reader}
+      DASHBOARD_DB_PASSWORD: ${DASHBOARD_DB_PASSWORD:-supplypulse_readonly_local}
+    ports:
+      - "127.0.0.1:${STREAMLIT_PORT:-8501}:8501"
+    networks:
+      - supplypulse_net
+    mem_limit: 512m
+    cpus: "1.0"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8501/_stcore/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  minio:
+    image: cgr.dev/chainguard/minio@sha256:c993248207127cc1e7d551822093bfc1c23b11b23fa27dea9b97544de95571b7
+    container_name: supplypulse-minio
+    profiles: ["minio"]
+    user: "0:0"
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-supplypulse_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change_me_minio_local}
+    command: server /data --console-address ":9001"
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - supplypulse_net
+    mem_limit: 512m
+    cpus: "1.0"
+
+  minio-init:
+    image: supplypulse/tools-job:3.12
+    container_name: supplypulse-minio-init
+    profiles: ["minio"]
+    depends_on:
+      - minio
+    environment:
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-supplypulse_minio}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-change_me_minio_local}
+      AWS_REGION: ${AWS_REGION:-ap-south-1}
+      S3_ENDPOINT_URL: http://minio:9000
+      S3_BUCKET: ${S3_BUCKET:-supplypulse-local}
+    entrypoint:
+      - python
+      - -c
+      - |
+        import os, time, urllib.request, boto3
+        from botocore.exceptions import ClientError
+        ep = os.environ["S3_ENDPOINT_URL"]
+        bucket = os.environ["S3_BUCKET"]
+        for _ in range(30):
+            try:
+                if urllib.request.urlopen(ep + "/minio/health/live", timeout=2).status == 200:
+                    break
+            except Exception:
+                time.sleep(1)
+        s3 = boto3.client("s3", endpoint_url=ep, region_name=os.environ.get("AWS_REGION", "ap-south-1"))
+        try:
+            s3.head_bucket(Bucket=bucket)
+            print(f"MinIO private bucket already exists: {bucket}")
+        except ClientError:
+            s3.create_bucket(Bucket=bucket)
+            print(f"MinIO private bucket created: {bucket}")
+    networks:
+      - supplypulse_net
+    mem_limit: 256m
+    restart: "no"
+
+volumes:
+  # Named Docker volumes avoid OneDrive/NTFS sync corruption and improve I/O performance
+  pg_data:
+    name: supplypulse_pg_data
+  kafka_data:
+    name: supplypulse_kafka_data
+  airflow_logs:
+    name: supplypulse_airflow_logs
+  minio_data:
+    name: supplypulse_minio_data
+
+networks:
+  supplypulse_net:
+    name: supplypulse_net
+    driver: bridge

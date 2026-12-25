@@ -1,0 +1,5 @@
+# Lightweight PySpark 3.5.5 runtime (Python 3.12 + Java 17 compatible)
+pyspark==3.5.5
+psycopg2-binary>=2.9.9,<3.0.0
+confluent-kafka>=2.6.0,<3.0.0
+jsonschema[format]>=4.23.0,<5.0.0

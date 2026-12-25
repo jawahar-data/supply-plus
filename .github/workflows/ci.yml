@@ -1,0 +1,182 @@
+name: SupplyPulse CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+    branches: ["main", "master"]
+  workflow_dispatch:
+    inputs:
+      run_integration_tests:
+        description: "Run Postgres-backed dbt & GX integration checks (uses extra CI minutes)"
+        required: false
+        default: "false"
+        type: choice
+        options: ["false", "true"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supplypulse-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-unit-and-contracts:
+    name: Lint, Unit Tests, Schemas & Compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: |
+            ingestion/requirements-phase2.txt
+            quality/requirements-phase4.txt
+
+      - name: Install lightweight CI dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r ingestion/requirements-phase2.txt ruff pytest boto3
+
+      - name: Syntax & import check (compileall)
+        run: python -m compileall -q ingestion processing quality dags dashboard tests scripts
+
+      - name: Critical lint check (ruff)
+        run: ruff check --select E9,F63,F7,F82 ingestion processing quality dags dashboard tests scripts
+
+      - name: Unit tests (contracts, weather rules, simulator, storage, geo, IAM/lifecycle)
+        env:
+          PYTHONPATH: .
+        run: pytest -q tests/unit/
+
+      - name: Validate Docker Compose across all profiles
+        run: docker compose --profile core --profile spark --profile tools --profile airflow --profile app --profile minio config --quiet
+
+  dbt-parse:
+    name: dbt Project & SQL Parse Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: dbt_supplypulse/requirements-phase5.txt
+
+      - name: Install pinned dbt-core & dbt-postgres
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r dbt_supplypulse/requirements-phase5.txt
+
+      - name: Parse dbt models, sources, and tests (no DB required)
+        working-directory: dbt_supplypulse
+        run: dbt parse --profiles-dir .
+
+  security-checks:
+    name: Static Security & Secret Hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ensure no .env or secret key patterns are tracked
+        run: |
+          python - <<'PY'
+          import pathlib, re, subprocess, sys
+          tracked = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          forbidden_files = [f for f in tracked if f == ".env" or f.endswith((".pem", ".key"))]
+          if forbidden_files:
+              print(f"Forbidden tracked files: {forbidden_files}", file=sys.stderr)
+              sys.exit(1)
+          patterns = [
+              re.compile(r"AKIA[0-9A-Z]{16}"),
+              re.compile(r"-----BEGIN .*PRIVATE KEY-----"),
+              re.compile(r"ghp_[A-Za-z0-9]{36}"),
+          ]
+          hits = []
+          for rel in tracked:
+              p = pathlib.Path(rel)
+              if p.is_file() and p.suffix in {".py", ".yml", ".yaml", ".json", ".sql", ".sh", ".md", ".txt", ".example"}:
+                  txt = p.read_text(encoding="utf-8", errors="ignore")
+                  for pat in patterns:
+                      if pat.search(txt):
+                          hits.append((rel, pat.pattern))
+          if hits:
+              print(f"Potential secret leaks detected: {hits}", file=sys.stderr)
+              sys.exit(1)
+          print(f"Scanned {len(tracked)} tracked files: 0 forbidden files, 0 secret pattern hits.")
+          PY
+
+      - name: Check AWS IAM policy template contains no wildcards or deletes
+        run: |
+          python - <<'PY'
+          import json
+          policy = json.load(open("infra/aws/iam-least-privilege-policy.json", encoding="utf-8"))
+          actions = [a for s in policy["Statement"] for a in s["Action"]]
+          assert "s3:*" not in actions
+          assert "s3:DeleteBucket" not in actions
+          assert "s3:DeleteObject" not in actions
+          print("IAM policy least-privilege check passed:", actions)
+          PY
+
+  integration-dbt-postgres:
+    name: Integration Check (Optional, Manual Dispatch)
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.run_integration_tests == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: supplypulse
+          POSTGRES_USER: supplypulse
+          POSTGRES_PASSWORD: ci_ephemeral_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U supplypulse -d supplypulse"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: supplypulse
+      POSTGRES_USER: supplypulse
+      POSTGRES_PASSWORD: ci_ephemeral_password
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dbt & Postgres client
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r dbt_supplypulse/requirements-phase5.txt psycopg2-binary
+
+      - name: Apply PostgreSQL schemas & DDL
+        run: |
+          for f in docker/postgres/init/01_init_schemas.sql docker/postgres/init/02_bronze_silver_tables.sql docker/postgres/init/03_dq_monitoring_tables.sql docker/postgres/init/04_dashboard_readonly_role.sql; do
+            PGPASSWORD=ci_ephemeral_password psql -v ON_ERROR_STOP=1 -h localhost -U supplypulse -d supplypulse -f "$f"
+          done
+
+      - name: Verify dbt seed & compile against PostgreSQL
+        working-directory: dbt_supplypulse
+        run: |
+          dbt seed --profiles-dir .
+          dbt compile --profiles-dir .

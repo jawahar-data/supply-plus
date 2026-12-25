@@ -1,0 +1,60 @@
+version: 2
+
+models:
+  - name: stg_weather_observations
+    columns:
+      - name: event_id
+        tests: [unique, not_null]
+      - name: data_origin
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['real']
+
+  - name: stg_weather_alerts
+    columns:
+      - name: data_origin
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['real_derived']
+
+  - name: stg_shipment_events
+    columns:
+      - name: event_id
+        tests: [unique, not_null]
+      - name: data_origin
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['simulated']
+
+  - name: stg_inventory_snapshots
+    columns:
+      - name: event_id
+        tests: [unique, not_null]
+      - name: data_origin
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['simulated']
+
+  - name: stg_supplier_events
+    columns:
+      - name: event_id
+        tests: [unique, not_null]
+      - name: data_origin
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['simulated']
+
+  - name: stg_warehouse_events
+    columns:
+      - name: event_id
+        tests: [unique, not_null]
+      - name: data_origin
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['simulated']

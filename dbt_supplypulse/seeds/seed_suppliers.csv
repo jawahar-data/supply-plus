@@ -1,0 +1,7 @@
+supplier_id,supplier_name,tier,specialty,location_id,base_lead_time_days,data_origin
+SUP-TYO-01,NipponMicro Fab Kanto (Simulated),tier_1,semiconductors,HUB-TYO,14,simulated
+SUP-OSA-01,KansaiSense Technologies (Simulated),tier_1,sensors,HUB-OSA,12,simulated
+SUP-SIN-01,Meridian Silicon Packaging (Simulated),tier_1,semiconductors,HUB-SIN,9,simulated
+SUP-PKG-01,Malacca AutoTronics (Simulated),tier_2,sensors,HUB-PKG,10,simulated
+SUP-MAA-01,Coromandel Control Systems (Simulated),tier_1,ecus,HUB-MAA,5,simulated
+SUP-BLR-01,Deccan DriveECU Labs (Simulated),tier_1,ecus,HUB-BLR,4,simulated

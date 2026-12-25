@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supplypulse.local/schemas/warehouse.events.v1.json",
+  "title": "WarehouseEventV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "schema_version",
+    "data_origin",
+    "simulation_seed",
+    "scenario",
+    "warehouse_id",
+    "location_id",
+    "event_type",
+    "throughput_pct",
+    "dock_utilization_pct",
+    "status",
+    "event_ts"
+  ],
+  "properties": {
+    "event_id": { "type": "string", "minLength": 8 },
+    "schema_version": { "const": "1.0" },
+    "data_origin": { "const": "simulated" },
+    "simulation_seed": { "type": "integer", "minimum": 0 },
+    "scenario": { "enum": ["normal", "port_storm", "supplier_halt", "warehouse_congestion"] },
+    "warehouse_id": { "type": "string", "pattern": "^WH-[A-Z0-9-]+$" },
+    "location_id": { "type": "string", "pattern": "^HUB-[A-Z]{3}$" },
+    "event_type": { "enum": ["normal", "dock_congestion", "labor_shortage", "equipment_outage", "power_outage"] },
+    "throughput_pct": { "type": "number", "minimum": 0, "maximum": 120 },
+    "dock_utilization_pct": { "type": "number", "minimum": 0, "maximum": 100 },
+    "status": { "enum": ["healthy", "congested", "disrupted"] },
+    "event_ts": { "type": "string", "format": "date-time", "pattern": "Z$" }
+  }
+}

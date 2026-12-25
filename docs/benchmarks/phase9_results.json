@@ -1,0 +1,90 @@
+{
+  "measured_at_utc": "2026-12-24T16:13:44Z",
+  "environment": "Local WSL2 Ubuntu-24.04 on 15.69 GB RAM / 12-thread Windows laptop",
+  "disclaimer": "Local laptop measurements on small sample datasets; not production-scale benchmarks.",
+  "simulator_dry_run_70_events": {
+    "n_runs": 3,
+    "min_s": 0.167,
+    "mean_s": 0.175,
+    "max_s": 0.184,
+    "events_per_run": 70,
+    "mean_events_per_sec": 400.0,
+    "kind": "repeated"
+  },
+  "open_meteo_10_hubs_dry_run": {
+    "n_runs": 1,
+    "kind": "single_run_observation",
+    "elapsed_s": 1.438,
+    "note": "Single polite call to free public Open-Meteo API; network latency varies."
+  },
+  "pyspark_local2_replay_567_rows": {
+    "n_runs": 2,
+    "min_s": 27.456,
+    "mean_s": 29.092,
+    "max_s": 30.729,
+    "kind": "repeated",
+    "kafka_rows_replayed_per_run": 567,
+    "mean_rows_per_sec_incl_jvm_boot": 19.5
+  },
+  "dbt_build_incremental_102_nodes": {
+    "n_runs": 2,
+    "min_s": 9.695,
+    "mean_s": 9.702,
+    "max_s": 9.71,
+    "kind": "repeated",
+    "nodes_and_tests": 102
+  },
+  "minio_archive_upload_after_replay": {
+    "n_runs": 1,
+    "kind": "single_run_observation",
+    "elapsed_s": 5.08
+  },
+  "minio_verify_only_17_objects": {
+    "n_runs": 3,
+    "min_s": 3.988,
+    "mean_s": 4.159,
+    "max_s": 4.394,
+    "kind": "repeated",
+    "objects_verified_per_run": 17,
+    "bytes_verified_per_run": 310711,
+    "mean_objects_per_sec_incl_container_boot": 4.09
+  },
+  "docker_stats_steady_state": [
+    {
+      "container": "supplypulse-airflow-scheduler",
+      "cpu_perc": "96.81%",
+      "mem_usage": "518.2MiB / 1.25GiB",
+      "mem_perc": "40.49%"
+    },
+    {
+      "container": "supplypulse-airflow-webserver",
+      "cpu_perc": "0.13%",
+      "mem_usage": "742.1MiB / 1GiB",
+      "mem_perc": "72.47%"
+    },
+    {
+      "container": "supplypulse-kafka",
+      "cpu_perc": "2.81%",
+      "mem_usage": "387.4MiB / 1.25GiB",
+      "mem_perc": "30.26%"
+    },
+    {
+      "container": "supplypulse-minio",
+      "cpu_perc": "0.00%",
+      "mem_usage": "75.32MiB / 512MiB",
+      "mem_perc": "14.71%"
+    },
+    {
+      "container": "supplypulse-postgres",
+      "cpu_perc": "5.75%",
+      "mem_usage": "57.27MiB / 768MiB",
+      "mem_perc": "7.46%"
+    },
+    {
+      "container": "supplypulse-streamlit",
+      "cpu_perc": "0.43%",
+      "mem_usage": "92.57MiB / 512MiB",
+      "mem_perc": "18.08%"
+    }
+  ]
+}

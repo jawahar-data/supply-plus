@@ -1,0 +1,32 @@
+name: 'supplypulse'
+version: '1.0.0'
+config-version: 2
+
+profile: 'supplypulse'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  supplypulse:
+    staging:
+      +schema: gold_staging
+      +materialized: view
+    intermediate:
+      +schema: gold_intermediate
+      +materialized: view
+    marts:
+      +schema: gold
+      +materialized: table
+
+seeds:
+  supplypulse:
+    +schema: gold_seeds

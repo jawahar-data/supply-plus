@@ -1,0 +1,5 @@
+warehouse_id,warehouse_name,location_id,capacity_units,data_origin
+WH-MAA-01,Chennai Plant Buffer WH (Simulated),HUB-MAA,120000,simulated
+WH-BLR-01,Bengaluru ECU Assembly WH (Simulated),HUB-BLR,95000,simulated
+WH-BOM-01,Mumbai West Distribution WH (Simulated),HUB-BOM,85000,simulated
+WH-SIN-01,Singapore Regional Consolidation WH (Simulated),HUB-SIN,150000,simulated
