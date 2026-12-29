@@ -1,4 +1,4 @@
-"""SupplyPulse — Page 5: Risk Explainability."""
+"""SupplyPulse — Page 5: Risk Explainability (with Gauge & Radar Comparison)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,10 @@ from components.ui import (
     PRIORITY_HEX,
     apply_page_style,
     check_query_state,
+    render_driver_radar,
+    render_hero,
     render_provenance_banner,
+    render_risk_gauge,
     render_sidebar_controls,
 )
 
@@ -22,10 +25,11 @@ st.set_page_config(
 )
 apply_page_style()
 
-st.title("Risk Explainability")
-render_provenance_banner(
-    "Composite formula: 0.25*weather (REAL) + 0.25*delay + 0.20*inventory + 0.15*supplier + 0.15*warehouse (SIMULATED)"
+render_hero(
+    "Risk Explainability Lab",
+    "Formula: 0.25*weather (REAL) + 0.25*delay + 0.20*inventory + 0.15*supplier + 0.15*warehouse (SIMULATED)",
 )
+render_provenance_banner("Transparent mathematical decomposition with critical-supplier escalation override")
 
 scenario = render_sidebar_controls()
 risk_res = load_disruption_risk(scenario)
@@ -36,14 +40,28 @@ if not check_query_state(risk_res, "risk explainability records"):
 df = risk_res.df.copy()
 df["label"] = df["location_id"] + " | " + df["scenario"] + " | " + df["event_date"].astype(str)
 
-selected = st.selectbox("Inspect Hub-Scenario Record", options=df["label"].tolist(), index=0)
-row = df[df["label"] == selected].iloc[0]
+sc1, sc2 = st.columns(2)
+with sc1:
+    selected = st.selectbox("Inspect Hub-Scenario Record", options=df["label"].tolist(), index=0)
+with sc2:
+    compare_opt = st.selectbox("Overlay Comparison (Optional)", options=["None"] + df["label"].tolist(), index=0)
 
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("Composite Risk Score", f"{row['risk_score']:.2f} / 100")
-c2.metric("Composite Category", row["risk_category"])
-c3.metric("Operational Priority", row["operational_priority"])
-c4.metric("Weather Data Status", row["weather_data_status"].upper())
+row = df[df["label"] == selected].iloc[0]
+compare_row = df[df["label"] == compare_opt].iloc[0] if compare_opt != "None" else None
+
+g1, g2 = st.columns([1.0, 1.2])
+with g1:
+    st.plotly_chart(
+        render_risk_gauge(float(row["risk_score"]), str(row["operational_priority"]), title=f"{row['location_id']} Score"),
+        use_container_width=True,
+    )
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Composite Category", row["risk_category"])
+    c2.metric("Operational Priority", row["operational_priority"])
+    c3.metric("Weather Status", row["weather_data_status"].upper())
+
+with g2:
+    st.plotly_chart(render_driver_radar(row, compare_row), use_container_width=True)
 
 if bool(row["critical_supplier_escalation"]):
     st.error(
@@ -81,7 +99,7 @@ with col_a:
         color_discrete_map={"REAL (Open-Meteo)": "#16a34a", "SIMULATED": "#d97706"},
         title=f"Component Scores (0-100) — Primary Driver: {row['primary_driver']}",
     )
-    fig.update_layout(height=360, margin=dict(l=10, r=10, t=40, b=10))
+    fig.update_layout(height=340, margin=dict(l=10, r=10, t=40, b=10))
     st.plotly_chart(fig, use_container_width=True)
 
 with col_b:
