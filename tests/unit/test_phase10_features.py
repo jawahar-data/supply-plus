@@ -152,14 +152,22 @@ def test_phase10_modules_syntax_and_imports() -> None:
         parse_trade_orders_json(json.dumps([{"order_id": "X", "sku_id": "S", "source_hub": "A", "dest_hub": "A", "quantity": 5, "mode": "air"}]))
 
     # 5. Report builders (MD, HTML, CSV)
+    wx_df = pd.DataFrame(
+        [{"location_id": "HUB-MAA", "country": "IN", "temp_c": 31.2, "wind_gust_kmh": 42.0, "precip_mm": 3.5, "severity_hint": "MODERATE"}]
+    )
+    marine_df = pd.DataFrame(
+        [{"location_id": "HUB-MAA", "status": "coastal", "wave_height_m": 1.8, "swell_wave_height_m": 1.2, "sea_risk": "MODERATE"}]
+    )
     common_kw = dict(
         title="Test Brief",
         analyst="UnitTest",
         scenario="ALL",
         risk_df=risk_df,
         recs_df=recs,
+        wx_df=wx_df,
         fx_rates={"INR": 84.5, "SGD": 1.34},
         fx_as_of="2026-12-29",
+        marine_df=marine_df,
         trade_orders=[air_q],
     )
     md = build_markdown_report(**common_kw)

@@ -426,7 +426,13 @@ def build_pdf_report(
         pdf.cell(box_w - 4, 6, _pdf_safe(val))
     pdf.set_y(y0 + 21)
 
+    def _mc(height: float, text: str, **kw: Any) -> None:
+        pdf.set_x(pdf.l_margin)
+        w = pdf.w - pdf.l_margin - pdf.r_margin
+        pdf.multi_cell(w, height, _pdf_safe(text), **kw)
+
     def _section_heading(text: str) -> None:
+        pdf.set_x(pdf.l_margin)
         pdf.set_font("Helvetica", "B", 11)
         pdf.set_text_color(11, 25, 44)
         pdf.cell(0, 7, _pdf_safe(text), ln=1)
@@ -465,12 +471,13 @@ def build_pdf_report(
     if recs_df is not None and not recs_df.empty:
         _section_heading(f"Prioritized Recommendations (top 12 of {len(recs_df)} - PRESCRIPTIVE)")
         for _, r in recs_df.head(12).iterrows():
+            pdf.set_x(pdf.l_margin)
             pdf.set_font("Helvetica", "B", 8)
             pdf.set_text_color(15, 23, 42)
             pdf.cell(0, 4.8, _pdf_safe(f"[{r['priority']}] {r['location_id']} | {r['category']} ({r['trigger_metric']})"), ln=1)
             pdf.set_font("Helvetica", "", 7.6)
             pdf.set_text_color(51, 65, 85)
-            pdf.multi_cell(0, 4.2, _pdf_safe(f"Action: {r['recommended_action']}"))
+            _mc(4.2, f"Action: {r['recommended_action']}")
             pdf.ln(1)
         pdf.ln(2)
 
@@ -480,13 +487,13 @@ def build_pdf_report(
         pdf.set_text_color(15, 23, 42)
         if fx_rates:
             fx_str = "   ".join(f"USD/{k}: {float(v):.4f}" for k, v in sorted(fx_rates.items()))
-            pdf.multi_cell(0, 4.6, _pdf_safe(f"ECB FX ({fx_as_of or 'latest'}): {fx_str}"))
+            _mc(4.6, f"ECB FX ({fx_as_of or 'latest'}): {fx_str}")
         if wx_df is not None and not wx_df.empty:
             wx_summary = "; ".join(
                 f"{w['location_id']} {w['temp_c']}C/{w['wind_gust_kmh']}kmh ({w['severity_hint']})"
                 for _, w in wx_df.head(10).iterrows()
             )
-            pdf.multi_cell(0, 4.6, _pdf_safe(f"Open-Meteo Weather: {wx_summary}"))
+            _mc(4.6, f"Open-Meteo Weather: {wx_summary}")
         if marine_df is not None and not marine_df.empty:
             coastal = marine_df[marine_df["status"] == "coastal"]
             if not coastal.empty:
@@ -494,21 +501,18 @@ def build_pdf_report(
                     f"{mr['location_id']} {mr['wave_height_m']}m ({mr['sea_risk']})"
                     for _, mr in coastal.head(9).iterrows()
                 )
-                pdf.multi_cell(0, 4.6, _pdf_safe(f"Open-Meteo Marine: {mar_summary}"))
+                _mc(4.6, f"Open-Meteo Marine: {mar_summary}")
         pdf.ln(2)
 
     if trade_orders:
         _section_heading(f"Queued Inter-Hub Trade Orders ({len(trade_orders)} orders - SIMULATED)")
         pdf.set_font("Helvetica", "", 7.6)
         for o in trade_orders:
-            pdf.multi_cell(
-                0,
+            _mc(
                 4.4,
-                _pdf_safe(
-                    f"- {o.get('order_id','')} | {o.get('sku_id','')} | {o.get('source_hub','')} -> {o.get('dest_hub','')} | "
-                    f"Qty {o.get('quantity',0)} via {str(o.get('mode','')).upper()} | ETA {o.get('eta_days','-')}d | "
-                    f"Est. ${float(o.get('total_landed_usd_sim',0)):,.2f}"
-                ),
+                f"- {o.get('order_id','')} | {o.get('sku_id','')} | {o.get('source_hub','')} -> {o.get('dest_hub','')} | "
+                f"Qty {o.get('quantity',0)} via {str(o.get('mode','')).upper()} | ETA {o.get('eta_days','-')}d | "
+                f"Est. ${float(o.get('total_landed_usd_sim',0)):,.2f}",
             )
 
     if hasattr(pdf, "epw"):
