@@ -105,7 +105,7 @@ Every table, schema contract, and dashboard view explicitly separates real weath
 
 Computed deterministically in [`gold.fact_disruption_risk`](dbt_supplypulse/models/marts/fact_disruption_risk.sql) at grain `(hub_key, date_key, scenario)`:
 
-$$\text{risk\_score} = \text{clamp}_{[0,100]}\!\big(0.25\,W + 0.25\,D + 0.20\,I + 0.15\,S + 0.15\,H\big)$$
+$$\mathrm{risk\_score} = \mathrm{clamp}_{[0,100]}(0.25\,W + 0.25\,D + 0.20\,I + 0.15\,S + 0.15\,H)$$
 
 - **$W$ — `weather_severity_score` (`25%`, real/real-derived):** Alert severity & continuous wind/rain/heat hazard. Missing weather defaults to `0.00` with explicit `weather_data_status = 'missing'` (never assumed clear).
 - **$D$ — `shipment_delay_score` (`25%`, simulated):** Disrupted share (`delayed`/`customs_hold`) + avg positive delay vs 24h SLA.

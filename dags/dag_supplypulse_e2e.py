@@ -13,7 +13,7 @@ with DAG(
     dag_id="supplypulse_end_to_end",
     description="End-to-end SupplyPulse orchestration: dual ingest -> Spark -> GX gate -> dbt Gold.",
     start_date=datetime(2026, 12, 1, tzinfo=timezone.utc),
-    schedule=None,
+    schedule="0 */3 * * *",
     catchup=False,
     max_active_runs=1,
     params={"layer": "e2e_orchestrator"},
