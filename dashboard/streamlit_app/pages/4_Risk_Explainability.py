@@ -7,11 +7,13 @@ import plotly.express as px
 import streamlit as st
 
 from components.db import load_disruption_risk
+from components.live_apis import fetch_fx_rates, fetch_hub_forecast, fetch_hub_marine
 from components.ui import (
     PRIORITY_HEX,
     apply_page_style,
     check_query_state,
     render_driver_radar,
+    render_fx_strip,
     render_hero,
     render_provenance_banner,
     render_risk_gauge,
@@ -29,9 +31,11 @@ render_hero(
     "Risk Explainability Lab",
     "Formula: 0.25*weather (REAL) + 0.25*delay + 0.20*inventory + 0.15*supplier + 0.15*warehouse (SIMULATED)",
 )
-render_provenance_banner("Transparent mathematical decomposition with critical-supplier escalation override")
+render_provenance_banner("Transparent mathematical decomposition with critical-supplier escalation override + live forward outlook")
 
 scenario = render_sidebar_controls()
+fx_res = fetch_fx_rates("USD")
+render_fx_strip(fx_res.payload.get("rates") if fx_res.ok else None, fx_res.payload.get("as_of_date", "") if fx_res.ok else "", fx_res.error)
 risk_res = load_disruption_risk(scenario)
 
 if not check_query_state(risk_res, "risk explainability records"):
@@ -62,6 +66,21 @@ with g1:
 
 with g2:
     st.plotly_chart(render_driver_radar(row, compare_row), use_container_width=True)
+
+# Live external forward outlook for the selected hub
+fc_res = fetch_hub_forecast(str(row["location_id"]))
+mr_res = fetch_hub_marine(str(row["location_id"]))
+outlook_parts: list[str] = []
+if fc_res.ok and fc_res.payload.get("rows"):
+    frows = fc_res.payload["rows"]
+    max_g = max(float(x["wind_gust_max_kmh"] or 0.0) for x in frows)
+    max_p = max(float(x["precip_sum_mm"] or 0.0) for x in frows)
+    worst_risk = "HIGH" if any(x["forecast_risk"] == "HIGH" for x in frows) else ("MODERATE" if any(x["forecast_risk"] == "MODERATE" for x in frows) else "LOW")
+    outlook_parts.append(f"**7-Day Forecast (REAL):** max gust `{max_g:.1f} km/h`, max rain `{max_p:.1f} mm`, peak risk **`{worst_risk}`**")
+if mr_res.ok and mr_res.payload.get("status") == "coastal":
+    outlook_parts.append(f"**Live Marine (REAL):** wave `{mr_res.payload.get('wave_height_m')} m`, sea risk **`{mr_res.payload.get('sea_risk')}`**")
+if outlook_parts:
+    st.info(" • ".join(outlook_parts))
 
 if bool(row["critical_supplier_escalation"]):
     st.error(

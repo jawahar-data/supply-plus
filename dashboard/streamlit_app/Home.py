@@ -14,7 +14,7 @@ from components.db import (
     load_shipments,
     load_warehouse_events,
 )
-from components.live_apis import fetch_fx_rates
+from components.live_apis import fetch_all_coastal_marine_df, fetch_fx_rates
 from components.ui import (
     PRIORITY_HEX,
     apply_page_style,
@@ -41,13 +41,19 @@ render_provenance_banner("Simulated risk outcomes paired with real Open-Meteo we
 
 scenario = render_sidebar_controls()
 
-# Live FX ticker strip (graceful fallback, 15m cache)
+# Live FX ticker strip + coastal marine alert (graceful fallback, 15m cache)
 fx_res = fetch_fx_rates("USD")
 render_fx_strip(
     fx_res.payload.get("rates") if fx_res.ok else None,
     as_of=fx_res.payload.get("as_of_date", "") if fx_res.ok else "",
     error=fx_res.error if not fx_res.ok else None,
 )
+marine_df = fetch_all_coastal_marine_df()
+if not marine_df.empty:
+    elev = marine_df[marine_df["sea_risk"].isin(["MODERATE", "HIGH"])]
+    if not elev.empty:
+        ports_txt = ", ".join(f"{r['location_id']} ({r['wave_height_m']}m)" for _, r in elev.iterrows())
+        st.info(f"**Live Coastal Marine Watch (`REAL` Open-Meteo Marine):** Elevated wave height at {ports_txt}.")
 
 risk_res = load_disruption_risk(scenario)
 wx_res = load_latest_weather()
