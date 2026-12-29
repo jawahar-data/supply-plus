@@ -9,7 +9,7 @@ Sources (all tagged data_origin='real', strictly cached and fault-tolerant):
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 import pandas as pd
@@ -208,9 +208,50 @@ def _fetch_marine_raw(location_id: str, lat: float, lon: float, coastal: bool) -
         )
 
 
+def _fetch_fx_history_raw(base: str = "USD", symbol: str = "INR", days: int = 90) -> LiveApiResult:
+    """Fetch REAL daily historical ECB FX closing rates from Frankfurter (no API key)."""
+    fetched_at = _utc_now_iso()
+    end_d = date.today()
+    start_d = end_d - timedelta(days=max(7, int(days)))
+    url = f"https://api.frankfurter.app/{start_d.isoformat()}..{end_d.isoformat()}"
+    try:
+        resp = requests.get(url, params={"from": base, "to": symbol}, timeout=HTTP_TIMEOUT_S)
+        resp.raise_for_status()
+        body = resp.json() or {}
+        raw_rates = body.get("rates") or {}
+        if not isinstance(raw_rates, dict) or not raw_rates:
+            return LiveApiResult(ok=False, source="Frankfurter History (ECB)", fetched_at=fetched_at, error="Empty historical FX payload")
+        rows = []
+        for dt_str in sorted(raw_rates.keys()):
+            val = raw_rates[dt_str].get(symbol)
+            if val is not None:
+                rows.append({"date": dt_str, "rate": float(val)})
+        if not rows:
+            return LiveApiResult(ok=False, source="Frankfurter History (ECB)", fetched_at=fetched_at, error=f"No rates returned for {base}/{symbol}")
+        return LiveApiResult(
+            ok=True,
+            source="Frankfurter History (ECB)",
+            fetched_at=fetched_at,
+            data_origin="real",
+            payload={"base": base, "symbol": symbol, "days": int(days), "rows": rows},
+        )
+    except Exception as exc:
+        return LiveApiResult(
+            ok=False,
+            source="Frankfurter History (ECB)",
+            fetched_at=fetched_at,
+            error=f"{type(exc).__name__}: {exc}",
+        )
+
+
 @st.cache_data(ttl=900, show_spinner=False)
 def fetch_fx_rates(base: str = "USD") -> LiveApiResult:
     return _fetch_fx_raw(base=base)
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def fetch_fx_history(base: str = "USD", symbol: str = "INR", days: int = 90) -> LiveApiResult:
+    return _fetch_fx_history_raw(base=base, symbol=symbol, days=days)
 
 
 @st.cache_data(ttl=900, show_spinner=False)

@@ -198,8 +198,10 @@ def test_live_api_graceful_fallback_without_network() -> None:
 
     with patch("components.live_apis.requests.get", side_effect=OSError("offline")):
         fx = live_apis._fetch_fx_raw()
+        fh = live_apis._fetch_fx_history_raw("USD", "INR", 90)
         fc = live_apis._fetch_forecast_raw("HUB-MAA", 13.08, 80.27)
         mr = live_apis._fetch_marine_raw("HUB-MAA", 13.08, 80.27, True)
     assert not fx.ok and "OSError" in (fx.error or "")
+    assert not fh.ok and "OSError" in (fh.error or "")
     assert not fc.ok and "OSError" in (fc.error or "")
     assert not mr.ok and "OSError" in (mr.error or "")

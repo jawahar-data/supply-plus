@@ -23,6 +23,7 @@ from components.live_apis import (
     HUB_BY_ID,
     HUB_CATALOG,
     fetch_all_coastal_marine_df,
+    fetch_fx_history,
     fetch_fx_rates,
     fetch_hub_forecast,
 )
@@ -30,6 +31,7 @@ from components.reports import build_csv_bundle
 from components.ui import (
     apply_page_style,
     check_query_state,
+    render_fx_market_chart,
     render_fx_strip,
     render_hero,
     render_kpi_card,
@@ -63,8 +65,8 @@ inv_res = load_inventory(scenario)
 ship_res = load_shipments(scenario)
 wh_res = load_warehouse_events(scenario)
 
-tab_recs, tab_live, tab_trade = st.tabs(
-    ["Prescriptive Recommendations", "Live External APIs (REAL)", "Inter-Hub Trade Simulator"]
+tab_recs, tab_market, tab_live, tab_trade = st.tabs(
+    ["Prescriptive Recommendations", "Live FX Market Chart", "Live External APIs (REAL)", "Inter-Hub Trade Simulator"]
 )
 
 # ------------------------------------------------------------------
@@ -112,7 +114,63 @@ with tab_recs:
             )
 
 # ------------------------------------------------------------------
-# TAB 2: Live External APIs (REAL, zero API key)
+# TAB 2: Stock-Style Live FX Market Chart (REAL ECB Historical Series)
+# ------------------------------------------------------------------
+with tab_market:
+    st.subheader("Live APAC Trade FX Market Terminal (REAL — Frankfurter / ECB)")
+    st.caption("Official daily ECB closing rates with SMA 7 / SMA 20 moving averages, High/Low levels, and daily % change strip.")
+
+    mc1, mc2, mc3 = st.columns([1.0, 1.0, 0.6])
+    pair_sym = mc1.selectbox("Currency Pair (vs USD)", options=["INR", "JPY", "SGD", "MYR", "EUR"], index=0, format_func=lambda s: f"USD / {s}")
+    range_map = {"1M (30d)": 30, "3M (90d)": 90, "6M (180d)": 180, "1Y (365d)": 365}
+    range_label = mc2.selectbox("Timeframe", options=list(range_map.keys()), index=1)
+    with mc3:
+        st.write("")
+        if st.button("Refresh Chart", use_container_width=True):
+            fetch_fx_history.clear()
+            st.rerun()
+
+    hist_res = fetch_fx_history(base="USD", symbol=pair_sym, days=range_map[range_label])
+    if not hist_res.ok:
+        st.warning(f"Historical FX API unavailable: `{hist_res.error}`")
+    else:
+        hdf = pd.DataFrame(hist_res.payload["rows"])
+        latest = float(hdf["rate"].iloc[-1])
+        prev = float(hdf["rate"].iloc[-2]) if len(hdf) >= 2 else latest
+        first = float(hdf["rate"].iloc[0])
+        day_pct = ((latest - prev) / prev * 100.0) if prev else 0.0
+        per_pct = ((latest - first) / first * 100.0) if first else 0.0
+        hi = float(hdf["rate"].max())
+        lo = float(hdf["rate"].min())
+        sma7 = float(hdf["rate"].tail(7).mean())
+        sma20 = float(hdf["rate"].tail(20).mean())
+        trend_lbl = "USD Rising" if sma7 > sma20 else ("USD Easing" if sma7 < sma20 else "Neutral")
+
+        mk1, mk2, mk3, mk4 = st.columns(4)
+        with mk1:
+            render_kpi_card(f"USD/{pair_sym} Latest", f"{latest:.4f}", f"1D: {day_pct:+.2f}% • {hdf['date'].iloc[-1]}", "#22c55e" if per_pct >= 0 else "#ef4444")
+        with mk2:
+            render_kpi_card(f"{range_label} Change", f"{per_pct:+.2f}%", f"From {first:.4f}", "#22c55e" if per_pct >= 0 else "#ef4444")
+        with mk3:
+            render_kpi_card("Period High / Low", f"{hi:.2f} / {lo:.2f}", f"{len(hdf)} trading days", "#38bdf8")
+        with mk4:
+            render_kpi_card("SMA Trend Signal", trend_lbl, f"SMA7 {sma7:.2f} vs SMA20 {sma20:.2f}", "#f59e0b")
+
+        st.plotly_chart(render_fx_market_chart(hdf, f"USD/{pair_sym}"), use_container_width=True)
+
+        impact = (
+            f"Importing USD-priced semiconductors/ECUs into **{pair_sym}** hubs is **more expensive** vs {range_label} ago (+{per_pct:.2f}%)."
+            if per_pct > 0.25
+            else (
+                f"Importing USD-priced semiconductors/ECUs into **{pair_sym}** hubs is **slightly cheaper** vs {range_label} ago ({per_pct:.2f}%)."
+                if per_pct < -0.25
+                else f"USD/{pair_sym} traded largely **flat** over {range_label} ({per_pct:+.2f}%)."
+            )
+        )
+        st.info(f"**Supply-Chain Trade Impact:** {impact} *(Source: `Frankfurter / ECB`, origin=`real`, fetched `{hist_res.fetched_at}`)*")
+
+# ------------------------------------------------------------------
+# TAB 3: Live External APIs (REAL, zero API key)
 # ------------------------------------------------------------------
 with tab_live:
     col_btn, col_info = st.columns([0.35, 0.65])

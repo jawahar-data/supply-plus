@@ -6,6 +6,7 @@ import html
 from typing import Any
 
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 import streamlit as st
 
 from components.db import QueryResult
@@ -255,4 +256,92 @@ def render_driver_radar(primary_row: Any, compare_row: Any | None = None) -> go.
         height=320,
         margin=dict(l=35, r=35, t=30, b=20),
     )
+    return fig
+
+
+def render_fx_market_chart(df_hist: Any, pair_label: str) -> go.Figure:
+    """Stock-terminal-style interactive FX chart: area line + SMA7/SMA20 + High/Low + daily % bar strip."""
+    d = df_hist.copy().sort_values("date")
+    d["sma7"] = d["rate"].rolling(7, min_periods=1).mean()
+    d["sma20"] = d["rate"].rolling(20, min_periods=1).mean()
+    d["pct_chg"] = d["rate"].pct_change().fillna(0.0) * 100.0
+
+    up = float(d["rate"].iloc[-1]) >= float(d["rate"].iloc[0])
+    line_color = "#22c55e" if up else "#ef4444"
+    fill_color = "rgba(34, 197, 94, 0.14)" if up else "rgba(239, 68, 68, 0.14)"
+    bar_colors = ["#22c55e" if v >= 0 else "#ef4444" for v in d["pct_chg"]]
+
+    hi = float(d["rate"].max())
+    lo = float(d["rate"].min())
+
+    fig = make_subplots(
+        rows=2,
+        cols=1,
+        shared_xaxes=True,
+        vertical_spacing=0.05,
+        row_heights=[0.74, 0.26],
+        subplot_titles=(f"{pair_label} — Daily ECB Closing Rate [REAL]", "Daily % Change"),
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=d["date"],
+            y=d["rate"],
+            mode="lines",
+            name=pair_label,
+            line=dict(color=line_color, width=2.4),
+            fill="tozeroy",
+            fillcolor=fill_color,
+            hovertemplate="%{x}<br><b>" + pair_label + ": %{y:.4f}</b><extra></extra>",
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=d["date"],
+            y=d["sma7"],
+            mode="lines",
+            name="SMA 7",
+            line=dict(color="#38bdf8", width=1.4, dash="dot"),
+            hovertemplate="%{x}<br>SMA 7: %{y:.4f}<extra></extra>",
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=d["date"],
+            y=d["sma20"],
+            mode="lines",
+            name="SMA 20",
+            line=dict(color="#f59e0b", width=1.4, dash="dash"),
+            hovertemplate="%{x}<br>SMA 20: %{y:.4f}<extra></extra>",
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_hline(y=hi, line_dash="dot", line_color="rgba(148,163,184,0.5)", annotation_text=f"High {hi:.4f}", row=1, col=1)
+    fig.add_hline(y=lo, line_dash="dot", line_color="rgba(148,163,184,0.5)", annotation_text=f"Low {lo:.4f}", row=1, col=1)
+
+    fig.add_trace(
+        go.Bar(
+            x=d["date"],
+            y=d["pct_chg"],
+            name="Daily Δ%",
+            marker_color=bar_colors,
+            hovertemplate="%{x}<br>Δ: %{y:+.3f}%<extra></extra>",
+        ),
+        row=2,
+        col=1,
+    )
+
+    pad = max((hi - lo) * 0.12, hi * 0.002)
+    fig.update_yaxes(range=[lo - pad, hi + pad], row=1, col=1)
+    fig.update_layout(
+        height=490,
+        hovermode="x unified",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+        margin=dict(l=15, r=15, t=60, b=15),
+    )
+    fig.update_xaxes(rangeslider_visible=False)
     return fig
